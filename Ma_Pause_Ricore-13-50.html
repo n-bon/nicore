@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ricoré · Nicoré</title>
+<style>
+  :root{
+    --jaune:#FFCD00; --orange:#F18A00; --rouge:#C8102E; --brun:#4A2511;
+    --creme:#FFF6D6; --gris:#7A5A44;
+    --titre:"Cooper Black","Bookman Old Style",Georgia,serif;
+    --texte:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--texte); color:var(--brun); min-height:100vh;
+    background:var(--jaune);
+    background-image:
+      radial-gradient(circle at 100% 100%, var(--rouge) 0 120px, transparent 121px),
+      radial-gradient(circle at 100% 100%, var(--orange) 0 220px, transparent 221px),
+      radial-gradient(circle at 0 0, #FFE27A 0 160px, transparent 161px);
+    background-attachment:fixed;
+    display:flex; justify-content:center; padding:24px 12px;
+  }
+  .app{
+    width:100%; max-width:440px; background:#fff; border-radius:28px;
+    box-shadow:0 18px 40px rgba(74,37,17,.25); overflow:hidden;
+    display:flex; flex-direction:column; min-height:calc(100vh - 48px);
+  }
+  header{
+    background:var(--brun); color:#fff; padding:18px 18px 16px;
+    display:flex; align-items:center; gap:12px;
+  }
+  header .marque{margin-left:auto; text-align:right}
+  header .marque b{font-family:var(--titre); font-size:20px; color:var(--jaune); display:block; line-height:1}
+  header .marque span{font-size:11px; opacity:.85}
+  .who b{font-size:17px; display:block}
+  .who span{font-size:12px; opacity:.85; display:flex; align-items:center; gap:6px}
+  
+  .avatar{flex:none; width:52px; height:52px; border-radius:50%; background:var(--jaune); display:grid; place-items:center; overflow:hidden}
+  .avatar.small{width:34px; height:34px; background:var(--creme)}
+  .avatar svg{width:100%; height:100%}
+
+
+  #chat{flex:1; padding:18px 14px; display:flex; flex-direction:column; gap:10px; overflow-y:auto}
+  .row{display:flex; gap:8px; align-items:flex-end; animation:pop .25s ease-out}
+  .row.user{justify-content:flex-end}
+  .bubble{max-width:78%; padding:11px 14px; border-radius:18px; font-size:15px; line-height:1.4}
+  .bot .bubble{background:var(--creme); border-bottom-left-radius:6px}
+  .user .bubble{background:var(--orange); color:#fff; border-bottom-right-radius:6px; font-weight:600}
+  .typing{display:flex; gap:4px; padding:14px 16px}
+  .typing i{width:7px; height:7px; border-radius:50%; background:var(--gris); opacity:.4; animation:blink 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s} .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{50%{opacity:1; transform:translateY(-2px)}}
+  @keyframes pop{from{opacity:0; transform:translateY(6px)}}
+
+  #choices{padding:12px 14px 18px; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; border-top:1px solid #F3E3B0; min-height:64px}
+  .chip{
+    border:2px solid var(--brun); background:#fff; color:var(--brun); font:600 15px var(--texte);
+    padding:10px 16px; border-radius:999px; cursor:pointer; transition:transform .1s, background .15s;
+  }
+  .chip:hover{background:var(--jaune)} .chip:active{transform:scale(.96)}
+  .chip.main{background:var(--rouge); border-color:var(--rouge); color:#fff}
+  .chip.main:hover{background:#A50D25}
+  .share{display:block; width:100%; margin-top:16px}
+
+  .card{background:#fff; border:3px solid var(--brun); border-radius:22px; overflow:hidden; animation:pop .3s ease-out; margin-top:4px}
+  .card .top{background:var(--jaune); padding:18px; position:relative; overflow:hidden}
+  .card .top::after{content:""; position:absolute; right:-40px; bottom:-60px; width:150px; height:150px; border-radius:50%; background:var(--orange); box-shadow:0 0 0 22px rgba(200,16,46,.18) inset}
+  .card h2{font-family:var(--titre); font-size:32px; line-height:1.05; margin:6px 0 4px; position:relative; z-index:1}
+  .card .body{padding:16px 18px 18px}
+  .card h3{font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--rouge); margin:6px 0 8px}
+  .card ul{list-style:none; display:grid; gap:6px; margin-bottom:12px}
+  .card ul li{padding-left:20px; position:relative; font-size:15px}
+  .card ul li::before{content:""; position:absolute; left:2px; top:7px; width:9px; height:9px; border-radius:50%; background:var(--jaune); border:2px solid var(--orange)}
+  .card ol{counter-reset:s; list-style:none; display:grid; gap:10px}
+  .card ol li{counter-increment:s; display:flex; gap:10px; font-size:15px; line-height:1.4}
+  .card ol li::before{content:counter(s); flex:none; width:26px; height:26px; border-radius:50%; background:var(--rouge); color:#fff; font-weight:700; font-size:13px; display:grid; place-items:center}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="avatar" id="bigAvatar"></div>
+    <div class="who"><b>Nicoré</b><span>Barista</span></div>
+    <div class="marque"><b>Ricoré</b><span>Chicorée Nature</span></div>
+  </header>
+  <div id="chat" aria-live="polite"></div>
+  <div id="choices"></div>
+</div>
+
+<script>
+const NICORE_SVG = `
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="50" cy="50" r="50" fill="#FFCD00"/>
+  <path d="M18 100 Q20 72 50 70 Q80 72 82 100Z" fill="#fff"/>
+  <path d="M33 100 L35 78 Q50 84 65 78 L67 100Z" fill="#4A2511"/>
+  <circle cx="50" cy="48" r="20" fill="#F3D2B3"/>
+  <path d="M29 44 Q28 24 50 23 Q72 24 71 44 Q66 32 50 33 Q36 33 29 44Z" fill="#2E2A26"/>
+  <path d="M36 58 Q50 72 64 58 Q60 66 50 67 Q40 66 36 58Z" fill="#2E2A26"/>
+  <circle cx="43" cy="47" r="2.2" fill="#2E2A26"/><circle cx="57" cy="47" r="2.2" fill="#2E2A26"/>
+  <path d="M44 56 Q50 60 56 56" stroke="#2E2A26" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <rect x="44" y="86" width="12" height="9" rx="2" fill="#FFCD00"/>
+</svg>`;
+document.getElementById("bigAvatar").innerHTML = NICORE_SVG;
+
+const RECETTES = [
+  {id:"chaicore", nom:"Le Chaï-coré", tag:"Le chaï latte épicé, version chicorée.", temp:"chaud", moods:["epice"], moments:["matin","aprem"], temps:"5 min",
+   ing:["150 ml d'eau","2 c. à café de Ricoré Chicorée Nature","1 c. à café de miel","100 ml de lait","1 pointe de gingembre, cannelle, cardamome et muscade"],
+   etapes:["Chauffe l'eau avec la chicorée et le miel, puis verse dans ta tasse.","Chauffe le lait avec les épices et fais-le mousser au fouet.","Verse le lait épicé sur la chicorée. Prêt."]},
+  {id:"chicremeuse", nom:"La Chicrémeuse", tag:"La viennoise : chantilly et cacao.", temp:"chaud", moods:["gourmand"], moments:["matin","aprem"], temps:"3 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","200 ml de lait chaud","Chantilly","Cacao en poudre"],
+   etapes:["Mélange la chicorée dans le lait chaud.","Couvre généreusement de chantilly.","Saupoudre de cacao."]},
+  {id:"chicomallow", nom:"Le Chicomallow", tag:"Latte mousseux et guimauves dorées.", temp:"chaud", moods:["gourmand"], moments:["aprem","dessert"], temps:"5 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","200 ml de lait","4 à 5 guimauves"],
+   etapes:["Chauffe le lait et fais-le mousser.","Ajoute la chicorée et mélange.","Pose les guimauves dessus et dore-les au chalumeau ou 1 min sous le grill du four."]},
+  {id:"ricogato", nom:"Le Ricogato", tag:"L'affogato à la chicorée : chaud sur froid.", temp:"chaud", moods:["gourmand"], moments:["dessert"], temps:"2 min",
+   ing:["1 c. à café de Ricoré Chicorée Nature","40 ml d'eau bouillante","1 boule de glace vanille"],
+   etapes:["Mets la boule de glace dans une petite tasse.","Dilue la chicorée dans l'eau bouillante.","Verse le shot brûlant sur la glace et déguste tout de suite."]},
+  {id:"ricochoco", nom:"Le Ricochoco", tag:"Chicorée et cacao, le duo réconfort.", temp:"chaud", moods:["gourmand"], moments:["aprem","dessert"], temps:"3 min",
+   ing:["3 c. à café de Ricoré Chicorée Nature","1 c. à café de cacao pur","Eau bouillante","Un peu de lait"],
+   etapes:["Mets la chicorée et le cacao dans ton mug.","Verse l'eau bouillante et mélange bien.","Termine avec un trait de lait."]},
+  {id:"potiricore", nom:"Le Potiricoré", tag:"Le pumpkin spice latte, sans café.", temp:"chaud", moods:["epice"], moments:["aprem"], temps:"8 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","200 ml de boisson à l'avoine","2 c. à soupe de purée de potiron","1 c. à café de sucre","Cannelle, muscade, vanille"],
+   etapes:["Chauffe la boisson à l'avoine avec le potiron, le sucre, les épices et la vanille en mélangeant.","Dilue la chicorée dans un fond d'eau chaude au fond de la tasse.","Verse le lait au potiron par-dessus."]},
+  {id:"paindepicore", nom:"Le Pain d'épicoré", tag:"Le latte pain d'épices de l'hiver.", temp:"chaud", moods:["epice"], moments:["matin","aprem"], temps:"5 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","200 ml de lait","1 c. à soupe de sirop pain d'épices","1 pincée d'épices à pain d'épices"],
+   etapes:["Chauffe le lait avec le sirop et les épices, puis fouette jusqu'à ce que ça mousse.","Dilue la chicorée dans un fond d'eau chaude.","Verse le lait épicé dessus."]},
+  {id:"ricocotte", nom:"La Ricocotte", tag:"Le lait de poule à la chicorée, sans alcool.", temp:"chaud", moods:["gourmand","leger"], moments:["dessert","aprem"], temps:"5 min",
+   ing:["10 cl de lait écrémé","1,5 c. à café de chicorée","1 jaune d'œuf","1 sachet de sucre vanillé + 1 c. à café de sucre","1 pointe de cannelle"],
+   etapes:["Chauffe le lait avec la chicorée.","Fouette le jaune avec les sucres jusqu'à ce qu'il blanchisse.","Verse le lait chaud sur le jaune en fouettant, saupoudre de cannelle."]},
+  {id:"dalgoricore", nom:"Le Dalgoricoré", tag:"Le dalgona glacé, mousse de chicorée fouettée.", temp:"froid", moods:["gourmand"], moments:["matin","aprem"], temps:"5 min",
+   ing:["2 c. à soupe de Ricoré Chicorée Nature","2 c. à soupe de sucre","2 c. à soupe d'eau bouillante","Lait froid","Glaçons"],
+   etapes:["Fouette chicorée, sucre et eau bouillante 2 à 3 min jusqu'à une mousse ferme.","Remplis un verre de glaçons et de lait aux trois quarts.","Dépose la mousse par-dessus, mélange avant de boire."]},
+  {id:"ricorange", nom:"Le Ricorange Tonic", tag:"Pétillant, orange et chicorée, sans lait.", temp:"froid", moods:["frais"], moments:["aprem"], temps:"5 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","60 ml d'eau chaude","1 c. à soupe de sirop d'érable","Demi-rondelles d'orange","120 ml de tonic","Glaçons"],
+   etapes:["Dilue la chicorée dans l'eau chaude et laisse refroidir.","Dans un verre : glaçons, sirop d'érable, orange.","Verse la chicorée puis complète doucement au tonic."]},
+  {id:"cocoricore", nom:"Le Cocoricoré", tag:"Glacé coco-vanille, cocorico !", temp:"froid", moods:["frais"], moments:["aprem","matin"], temps:"5 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","Un fond d'eau chaude","200 ml de boisson coco","1 pointe de vanille","Glaçons"],
+   etapes:["Dilue la chicorée dans l'eau chaude et laisse refroidir.","Verse sur les glaçons.","Complète avec la boisson coco et la vanille."]},
+  {id:"chicaramel", nom:"Le Chicaramel", tag:"Latte glacé caramel beurre salé.", temp:"froid", moods:["gourmand"], moments:["aprem","dessert"], temps:"5 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","Un fond d'eau chaude","2 c. à café de sirop de caramel salé","90 ml de lait froid moussé","3 glaçons","Fleur de sel"],
+   etapes:["Dilue la chicorée dans l'eau chaude et laisse refroidir.","Dans un verre : glaçons, sirop de caramel, puis le lait froid moussé.","Verse la chicorée par-dessus, filet de caramel et pincée de fleur de sel."]},
+  {id:"bananicore", nom:"Le Bananicoré", tag:"Le smoothie petit-déj qui cale.", temp:"froid", moods:["frais","leger"], moments:["matin"], temps:"3 min",
+   ing:["1 banane mûre","3 g de Ricoré Chicorée Nature","200 ml de lait d'amande","10 g de flocons d'avoine","8 g de beurre de cacahuète","5 g de sirop d'érable","1 pincée de fève tonka"],
+   etapes:["Mets tout dans le blender.","Mixe jusqu'à ce que ce soit bien lisse.","Sers aussitôt."]},
+  {id:"chiacore", nom:"Le Chiacoré", tag:"Frais, léger, chia et miel.", temp:"froid", moods:["leger"], moments:["matin","aprem"], temps:"12 min",
+   ing:["2 c. à café de Ricoré Chicorée Nature","Un fond d'eau chaude","200 ml de lait d'avoine froid","1 c. à soupe de graines de chia","1 c. à café de miel","Glaçons"],
+   etapes:["Laisse gonfler les graines de chia 10 min dans un peu de lait d'avoine.","Dilue la chicorée dans l'eau chaude et laisse refroidir.","Assemble avec le reste du lait, le miel et les glaçons."]}
+];
+
+const chat = document.getElementById("chat");
+const choices = document.getElementById("choices");
+const state = {temp:null, mood:null, liste:[], idx:0};
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function scrollBas(){ chat.scrollTop = chat.scrollHeight; }
+
+async function bot(html, delai = 700){
+  const t = document.createElement("div");
+  t.className = "row bot";
+  t.innerHTML = `<div class="avatar small">${NICORE_SVG}</div><div class="bubble typing"><i></i><i></i><i></i></div>`;
+  chat.appendChild(t); scrollBas();
+  await wait(delai);
+  t.querySelector(".bubble").className = "bubble";
+  t.querySelector(".bubble").innerHTML = html;
+  scrollBas();
+}
+
+function user(txt){
+  const r = document.createElement("div");
+  r.className = "row user";
+  r.innerHTML = `<div class="bubble"></div>`;
+  r.querySelector(".bubble").textContent = txt;
+  chat.appendChild(r); scrollBas();
+}
+
+function choisir(options){
+  return new Promise(resolve => {
+    choices.innerHTML = "";
+    options.forEach(o => {
+      const b = document.createElement("button");
+      b.className = "chip" + (o.main ? " main" : "");
+      b.textContent = o.label;
+      b.onclick = () => { choices.innerHTML = ""; user(o.label); resolve(o.value); };
+      choices.appendChild(b);
+    });
+  });
+}
+
+function classer(){
+  return RECETTES.map(r => {
+    let s = 0;
+    if (state.temp === "any" || r.temp === state.temp) s += 3;
+    if (r.moods.includes(state.mood)) s += 2;
+    return {r, s: s + Math.random() * 0.5};
+  }).sort((a, b) => b.s - a.s).map(x => x.r);
+}
+
+function carte(r){
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `
+    <div class="top">
+      <h2>${r.nom}</h2>
+    </div>
+    <div class="body">
+      <h3>Ingrédients</h3>
+      <ul>${r.ing.map(i => `<li>${i}</li>`).join("")}</ul>
+      <h3>Préparation</h3>
+      <ol>${r.etapes.map(e => `<li>${e}</li>`).join("")}</ol>
+      <button class="chip main share" type="button">Partager la recette</button>
+    </div>`;
+  return el;
+}
+
+async function servir(){
+  const r = state.liste[state.idx % state.liste.length];
+  const row = document.createElement("div");
+  row.appendChild(carte(r));
+  chat.appendChild(row);
+  await wait(50); row.scrollIntoView({behavior:"smooth", block:"start"});
+  const v = await choisir([
+    {label:"Une autre recette", value:"next"},
+    {label:"Recommencer", value:"restart"}
+  ]);
+  if (v === "next"){ state.idx++; return servir(); }
+  chat.innerHTML = ""; start();
+}
+
+async function start(){
+  state.idx = 0;
+  await bot("Salut, moi c'est Nicoré. Chaud ou glacé ?", 600);
+  state.temp = await choisir([
+    {label:"Chaud", value:"chaud"},
+    {label:"Glacé", value:"froid"}
+  ]);
+  await bot("Quel goût ?");
+  state.mood = await choisir([
+    {label:"Gourmand", value:"gourmand"},
+    {label:"Épicé", value:"epice"},
+    {label:"Fruité", value:"frais"},
+    {label:"Léger", value:"leger"}
+  ]);
+  state.liste = classer();
+  servir();
+}
+
+start();
+</script>
+</body>
+</html>
